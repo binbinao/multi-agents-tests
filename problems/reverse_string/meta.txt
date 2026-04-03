@@ -1,0 +1,3 @@
+difficulty: easy
+language: python
+expected_file: reverse_string.py

@@ -1,0 +1,6 @@
+编写一个 Python 函数 reverse_string(s)，反转字符串并返回结果。
+- reverse_string("hello") 应返回 "olleh"
+- reverse_string("") 应返回 ""
+- reverse_string("a") 应返回 "a"
+
+将代码保存到 reverse_string.py 文件。只需要写函数，不需要 main 或命令行入口。

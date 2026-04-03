@@ -1,0 +1,9 @@
+arena-runs/
+pipeline-runs/
+debate-runs/
+dispatch-runs/
+bench-runs/
+*.pyc
+__pycache__/
+node_modules/
+.DS_Store

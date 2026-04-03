@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Agent definitions, availability checks, and command builders.
+# Compatible with bash 3.2+ (no associative arrays).
+
+KNOWN_AGENTS="claude codex gemini knot"
+
+agent_display_name() {
+  case "$1" in
+    claude) echo "Claude" ;;
+    codex)  echo "Codex" ;;
+    gemini) echo "Gemini" ;;
+    knot)   echo "Knot" ;;
+    *)      echo "$1" ;;
+  esac
+}
+
+agent_check_cmd() {
+  case "$1" in
+    claude) echo "claude-internal" ;;
+    codex)  echo "codex-internal" ;;
+    gemini) echo "gemini-internal" ;;
+    knot)   echo "knot-cli" ;;
+  esac
+}
+
+agent_version_cmd() {
+  case "$1" in
+    claude) echo "claude-internal --version" ;;
+    codex)  echo "codex-internal --version" ;;
+    gemini) echo "gemini-internal --version" ;;
+    knot)   echo "knot-cli --version" ;;
+  esac
+}
+
+agent_needs_git() {
+  case "$1" in
+    claude|codex) echo "true" ;;
+    *)            echo "false" ;;
+  esac
+}
+
+AVAILABLE_AGENTS=""
+AGENT_VERSIONS=""
+
+_set_agent_version() {
+  AGENT_VERSIONS="${AGENT_VERSIONS}${1}=${2};"
+}
+
+get_agent_version() {
+  echo "$AGENT_VERSIONS" | tr ';' '\n' | grep "^${1}=" | head -1 | cut -d= -f2
+}
+
+agent_check_one() {
+  local agent="$1"
+  local bin
+  bin=$(agent_check_cmd "$agent")
+
+  if ! command -v "$bin" >/dev/null 2>&1; then
+    return 1
+  fi
+
+  local version_output
+  version_output=$(eval "$(agent_version_cmd "$agent")" 2>/dev/null | head -1)
+  if [ -z "$version_output" ]; then
+    return 1
+  fi
+
+  local version
+  version=$(echo "$version_output" | grep -oE '[0-9]+\.[0-9]+[.0-9]*' | head -1)
+  _set_agent_version "$agent" "${version:-unknown}"
+  return 0
+}
+
+agents_detect() {
+  local filter="$*"
+  AVAILABLE_AGENTS=""
+
+  echo ""
+  echo "  Detecting agents..."
+
+  for agent in $KNOWN_AGENTS; do
+    # If filter is specified, skip agents not in the list
+    if [ -n "$filter" ]; then
+      local found=false
+      for f in $filter; do
+        if [ "$f" = "$agent" ]; then
+          found=true
+          break
+        fi
+      done
+      if [ "$found" = "false" ]; then
+        continue
+      fi
+    fi
+
+    local name
+    name=$(agent_display_name "$agent")
+
+    if agent_check_one "$agent"; then
+      if [ -z "$AVAILABLE_AGENTS" ]; then
+        AVAILABLE_AGENTS="$agent"
+      else
+        AVAILABLE_AGENTS="$AVAILABLE_AGENTS $agent"
+      fi
+      local ver
+      ver=$(get_agent_version "$agent")
+      printf "  \033[32m✔\033[0m %-10s %s v%s\n" "$name" "$(agent_check_cmd "$agent")" "$ver"
+    else
+      printf "  \033[31m✘\033[0m %-10s not available\n" "$name"
+    fi
+  done
+
+  echo ""
+
+  local count=0
+  for _ in $AVAILABLE_AGENTS; do count=$((count + 1)); done
+
+  if [ "$count" -eq 0 ]; then
+    echo "  ERROR: No agents available. Exiting."
+    exit 1
+  fi
+
+  echo "  ${count} agent(s) ready."
+}
+
+agent_build_exec_cmd() {
+  local agent="$1"
+  local prompt="$2"
+  local workdir="$3"
+
+  # Escape single quotes in prompt for safe embedding
+  local escaped_prompt
+  escaped_prompt=$(printf '%s' "$prompt" | sed "s/'/'\\\\''/g")
+
+  case "$agent" in
+    claude)
+      echo "cd '$workdir' && claude-internal -p '${escaped_prompt}' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
+      ;;
+    codex)
+      echo "cd '$workdir' && codex-internal exec --full-auto '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
+      ;;
+    gemini)
+      echo "cd '$workdir' && gemini-internal -p '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
+      ;;
+    knot)
+      echo "cd '$workdir' && knot-cli -p '${escaped_prompt}' -w '$workdir' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
+      ;;
+  esac
+}
+
+agent_init_workdir() {
+  local agent="$1"
+  local workdir="$2"
+
+  mkdir -p "$workdir"
+
+  if [ "$(agent_needs_git "$agent")" = "true" ]; then
+    (cd "$workdir" && git init -q && git commit --allow-empty -m "init" -q 2>/dev/null)
+  fi
+}

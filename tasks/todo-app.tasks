@@ -1,0 +1,17 @@
+# Todo App — 全栈项目任务分配
+
+project: Todo App
+
+context: 技术栈使用 TypeScript，代码风格简洁清晰
+
+---
+agent: codex
+output: backend/
+task: 用 Express.js + TypeScript 实现一个简单的 Todo REST API，包含 GET /todos 和 POST /todos 两个端点，数据存储在内存数组中。保存到 server.ts 文件。
+---
+agent: gemini
+output: frontend/
+task: 用纯 HTML + CSS + JavaScript 实现一个 Todo 前端页面，包含输入框、添加按钮、任务列表展示。保存到 index.html 文件。
+---
+output: docs/
+task: 为一个 Todo App 项目编写简短的 README.md，包含项目说明和使用方法。

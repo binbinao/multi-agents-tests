@@ -1,0 +1,14 @@
+# 工具函数库 — 多 agent 并行编写
+
+project: Utility Functions
+
+context: 使用 Python 3.10+，包含类型注解，每个函数都带 docstring
+
+---
+agent: codex
+output: string_utils/
+task: 编写一个 Python 文件 string_utils.py，包含以下函数：reverse_string、is_palindrome、truncate。每个函数带完整 docstring 和类型注解。
+---
+agent: gemini
+output: math_utils/
+task: 编写一个 Python 文件 math_utils.py，包含以下函数：fibonacci、is_prime、gcd。每个函数带完整 docstring 和类型注解。

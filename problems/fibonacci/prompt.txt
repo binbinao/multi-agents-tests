@@ -1,0 +1,6 @@
+编写一个 Python 函数 fibonacci(n)，返回第 n 个斐波那契数（从 0 开始计数）。
+- fibonacci(0) = 0
+- fibonacci(1) = 1
+- fibonacci(10) = 55
+
+使用记忆化/缓存提高性能。将代码保存到 fibonacci.py 文件。只需要写函数，不需要 main 或命令行入口。
