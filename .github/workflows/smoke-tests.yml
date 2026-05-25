@@ -1,0 +1,16 @@
+name: smoke-tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  benchmark-mock-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run benchmark mock smoke test
+        run: bash tests/smoke/benchmark_mock.sh

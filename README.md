@@ -91,3 +91,10 @@ export AGENT_KNOT_BIN="knot-cli"
 - `manifest.json`：记录工具版本、git commit、agents 版本、过滤条件等可复现信息
 - `<problem>_<agent>/test.log`：仅在测试失败时保留，便于快速定位失败原因
 - `report/report.md`、`report/results.csv`：汇总报告
+
+## 开发自测
+
+```bash
+# 无需真实 AI CLI，使用 mock codex 走 benchmark 通过/失败链路
+bash tests/smoke/benchmark_mock.sh
+```
