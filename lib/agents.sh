@@ -4,6 +4,13 @@
 
 KNOWN_AGENTS="claude codex gemini knot"
 
+is_safe_bin_name() {
+  case "$1" in
+    ""|*[!A-Za-z0-9_./-]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
 agent_display_name() {
   case "$1" in
     claude) echo "Claude" ;;
@@ -15,18 +22,18 @@ agent_display_name() {
 }
 
 agent_check_cmd() {
+  local bin=""
   case "$1" in
-    claude) echo "${AGENT_CLAUDE_BIN:-claude-internal}" ;;
-    codex)  echo "${AGENT_CODEX_BIN:-codex-internal}" ;;
-    gemini) echo "${AGENT_GEMINI_BIN:-gemini-internal}" ;;
-    knot)   echo "${AGENT_KNOT_BIN:-knot-cli}" ;;
+    claude) bin="${AGENT_CLAUDE_BIN:-claude-internal}" ;;
+    codex)  bin="${AGENT_CODEX_BIN:-codex-internal}" ;;
+    gemini) bin="${AGENT_GEMINI_BIN:-gemini-internal}" ;;
+    knot)   bin="${AGENT_KNOT_BIN:-knot-cli}" ;;
+    *) return 1 ;;
   esac
-}
-
-agent_version_cmd() {
-  case "$1" in
-    claude|codex|gemini|knot) echo "$(agent_check_cmd "$1") --version" ;;
-  esac
+  if ! is_safe_bin_name "$bin"; then
+    return 1
+  fi
+  echo "$bin"
 }
 
 agent_needs_git() {
@@ -49,15 +56,19 @@ get_agent_version() {
 
 agent_check_one() {
   local agent="$1"
-  local bin
-  bin=$(agent_check_cmd "$agent")
+  local bin="$2"
+  if [ -z "$bin" ]; then
+    if ! bin=$(agent_check_cmd "$agent"); then
+      return 1
+    fi
+  fi
 
   if ! command -v "$bin" >/dev/null 2>&1; then
     return 1
   fi
 
   local version_output
-  version_output=$(eval "$(agent_version_cmd "$agent")" 2>/dev/null | head -1)
+  version_output=$("$bin" --version 2>/dev/null | head -1)
   if [ -z "$version_output" ]; then
     return 1
   fi
@@ -92,8 +103,13 @@ agents_detect() {
 
     local name
     name=$(agent_display_name "$agent")
+    local bin
+    if ! bin=$(agent_check_cmd "$agent"); then
+      printf "  \033[31m✘\033[0m %-10s invalid bin name in env\n" "$name"
+      continue
+    fi
 
-    if agent_check_one "$agent"; then
+    if agent_check_one "$agent" "$bin"; then
       if [ -z "$AVAILABLE_AGENTS" ]; then
         AVAILABLE_AGENTS="$agent"
       else
@@ -101,7 +117,7 @@ agents_detect() {
       fi
       local ver
       ver=$(get_agent_version "$agent")
-      printf "  \033[32m✔\033[0m %-10s %s v%s\n" "$name" "$(agent_check_cmd "$agent")" "$ver"
+      printf "  \033[32m✔\033[0m %-10s %s v%s\n" "$name" "$bin" "$ver"
     else
       printf "  \033[31m✘\033[0m %-10s not available\n" "$name"
     fi
@@ -124,6 +140,10 @@ agent_build_exec_cmd() {
   local agent="$1"
   local prompt="$2"
   local workdir="$3"
+  local bin
+  if ! bin=$(agent_check_cmd "$agent"); then
+    return 1
+  fi
 
   # Escape single quotes in prompt for safe embedding
   local escaped_prompt
@@ -131,16 +151,16 @@ agent_build_exec_cmd() {
 
   case "$agent" in
     claude)
-      echo "cd '$workdir' && $(agent_check_cmd "$agent") -p '${escaped_prompt}' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
+      echo "cd '$workdir' && $bin -p '${escaped_prompt}' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
       ;;
     codex)
-      echo "cd '$workdir' && $(agent_check_cmd "$agent") exec --full-auto '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
+      echo "cd '$workdir' && $bin exec --full-auto '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
       ;;
     gemini)
-      echo "cd '$workdir' && $(agent_check_cmd "$agent") -p '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
+      echo "cd '$workdir' && $bin -p '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
       ;;
     knot)
-      echo "cd '$workdir' && $(agent_check_cmd "$agent") -p '${escaped_prompt}' -w '$workdir' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
+      echo "cd '$workdir' && $bin -p '${escaped_prompt}' -w '$workdir' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
       ;;
   esac
 }

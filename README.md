@@ -59,6 +59,8 @@ export AGENT_GEMINI_BIN="gemini-internal"
 export AGENT_KNOT_BIN="knot-cli"
 ```
 
+注意：这些变量应为**单个可执行文件名或路径**，不要包含额外参数。
+
 ## 项目结构
 
 ```
