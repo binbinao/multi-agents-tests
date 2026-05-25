@@ -42,6 +42,25 @@ claude-internal --version
 knot-cli --version
 ```
 
+### 可选：自定义 Agent CLI 路径
+
+默认使用以下可执行文件名：
+- `claude-internal`
+- `codex-internal`
+- `gemini-internal`
+- `knot-cli`
+
+如需覆盖，可设置环境变量：
+
+```bash
+export AGENT_CLAUDE_BIN="claude-internal"
+export AGENT_CODEX_BIN="codex-internal"
+export AGENT_GEMINI_BIN="gemini-internal"
+export AGENT_KNOT_BIN="knot-cli"
+```
+
+注意：这些变量应为**单个可执行文件名或路径**，不要包含额外参数。
+
 ## 项目结构
 
 ```
@@ -65,3 +84,10 @@ knot-cli --version
 - **共享基础设施**：`lib/agents.sh` 和 `lib/collector.sh` 被所有方案复用
 - **自动检测**：跳过不可用的 agent，自动分配任务
 - **完整报告**：每次运行生成终端彩色输出 + Markdown 报告
+
+## Benchmark 运行产物
+
+`benchmark/benchmark.sh` 每次执行会在 `bench-runs/<timestamp>/` 下生成：
+- `manifest.json`：记录工具版本、git commit、agents 版本、过滤条件等可复现信息
+- `<problem>_<agent>/test.log`：仅在测试失败时保留，便于快速定位失败原因
+- `report/report.md`、`report/results.csv`：汇总报告

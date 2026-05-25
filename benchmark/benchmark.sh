@@ -26,6 +26,65 @@ RUN_DIR="$PROJECT_ROOT/bench-runs"
 PROBLEMS_DIR="$PROJECT_ROOT/problems"
 SUITE_FILTER=""
 AGENT_FILTER=""
+RUN_STARTED_AT=""
+
+json_escape() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+write_run_manifest() {
+  local run_dir="$1"
+  local run_slug="$2"
+  local agents="$3"
+  local problem_count="$4"
+
+  local manifest_file="$run_dir/manifest.json"
+  local git_commit="unknown"
+  if git -C "$PROJECT_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git_commit=$(git -C "$PROJECT_ROOT" rev-parse --short HEAD 2>/dev/null || echo "unknown")
+  fi
+
+  local suite_hash
+  suite_hash=$(printf '%s' "$SUITE_FILTER" | shasum -a 256 | awk '{print $1}')
+
+  local agent_total=0
+  for _ in $agents; do
+    agent_total=$((agent_total + 1))
+  done
+
+  {
+    echo "{"
+    echo "  \"tool\": \"benchmark\","
+    echo "  \"tool_version\": \"$(json_escape "$BENCH_VERSION")\","
+    echo "  \"git_commit\": \"$(json_escape "$git_commit")\","
+    echo "  \"run_slug\": \"$(json_escape "$run_slug")\","
+    echo "  \"run_dir\": \"$(json_escape "$run_dir")\","
+    echo "  \"started_at\": \"$(json_escape "$RUN_STARTED_AT")\","
+    echo "  \"timeout_seconds\": $TIMEOUT,"
+    echo "  \"problems_dir\": \"$(json_escape "$PROBLEMS_DIR")\","
+    echo "  \"suite_filter\": \"$(json_escape "$SUITE_FILTER")\","
+    echo "  \"suite_filter_sha256\": \"$(json_escape "$suite_hash")\","
+    echo "  \"problem_count\": $problem_count,"
+    echo "  \"agents\": ["
+
+    local idx=0
+    for agent in $agents; do
+      idx=$((idx + 1))
+      local display_name version comma
+      display_name=$(agent_display_name "$agent")
+      version=$(get_agent_version "$agent")
+      [ -z "$version" ] && version="unknown"
+      comma=","
+      if [ "$idx" -eq "$agent_total" ]; then
+        comma=""
+      fi
+      echo "    {\"id\": \"$(json_escape "$agent")\", \"name\": \"$(json_escape "$display_name")\", \"version\": \"$(json_escape "$version")\"}$comma"
+    done
+
+    echo "  ]"
+    echo "}"
+  } > "$manifest_file"
+}
 
 # ── Usage ─────────────────────────────────────────────
 usage() {
@@ -74,6 +133,7 @@ parse_args() {
 # ── Main ──────────────────────────────────────────────
 main() {
   parse_args "$@"
+  RUN_STARTED_AT=$(date '+%Y-%m-%dT%H:%M:%S%z')
 
   echo ""
   printf "\033[1;35m  ╔══════════════════════════════════════════════════╗\033[0m\n"
@@ -103,6 +163,7 @@ main() {
   local run_dir="$RUN_DIR/$run_slug"
   mkdir -p "$run_dir"
   init_scores "$run_dir"
+  write_run_manifest "$run_dir" "$run_slug" "$agents" "$PROBLEM_COUNT"
 
   echo ""
   echo "  Run dir: $run_dir"
@@ -167,6 +228,9 @@ main() {
         printf "  \033[32m✅ %-8s PASS  (%ss, %s files)\033[0m\n" "$name" "$elapsed" "$file_count"
       else
         printf "  \033[31m❌ %-8s FAIL  (%ss)\033[0m\n" "$name" "$elapsed"
+        if [ -f "$workdir/test.log" ]; then
+          echo "     ↳ test log: $workdir/test.log"
+        fi
       fi
 
       record_score "$pname" "$agent" "$passed" "$elapsed" "$file_count" "$total_lines"

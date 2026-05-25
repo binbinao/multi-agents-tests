@@ -91,14 +91,20 @@ get_problem_expect() { eval echo "\$PROBLEM_EXPECT_${1}"; }
 run_test() {
   local problem_dir="$1"
   local workdir="$2"
+  local log_file="$workdir/test.log"
 
   local test_script="$problem_dir/test.sh"
   if [ ! -f "$test_script" ]; then
+    echo "Missing test script: $test_script" > "$log_file"
     return 1
   fi
 
-  bash "$test_script" "$workdir" >/dev/null 2>&1
-  return $?
+  bash "$test_script" "$workdir" >"$log_file" 2>&1
+  local status=$?
+  if [ "$status" -eq 0 ]; then
+    rm -f "$log_file"
+  fi
+  return "$status"
 }
 
 # Execute one agent on one problem.
