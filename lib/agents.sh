@@ -16,19 +16,16 @@ agent_display_name() {
 
 agent_check_cmd() {
   case "$1" in
-    claude) echo "claude-internal" ;;
-    codex)  echo "codex-internal" ;;
-    gemini) echo "gemini-internal" ;;
-    knot)   echo "knot-cli" ;;
+    claude) echo "${AGENT_CLAUDE_BIN:-claude-internal}" ;;
+    codex)  echo "${AGENT_CODEX_BIN:-codex-internal}" ;;
+    gemini) echo "${AGENT_GEMINI_BIN:-gemini-internal}" ;;
+    knot)   echo "${AGENT_KNOT_BIN:-knot-cli}" ;;
   esac
 }
 
 agent_version_cmd() {
   case "$1" in
-    claude) echo "claude-internal --version" ;;
-    codex)  echo "codex-internal --version" ;;
-    gemini) echo "gemini-internal --version" ;;
-    knot)   echo "knot-cli --version" ;;
+    claude|codex|gemini|knot) echo "$(agent_check_cmd "$1") --version" ;;
   esac
 }
 
@@ -134,16 +131,16 @@ agent_build_exec_cmd() {
 
   case "$agent" in
     claude)
-      echo "cd '$workdir' && claude-internal -p '${escaped_prompt}' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
+      echo "cd '$workdir' && $(agent_check_cmd "$agent") -p '${escaped_prompt}' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
       ;;
     codex)
-      echo "cd '$workdir' && codex-internal exec --full-auto '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
+      echo "cd '$workdir' && $(agent_check_cmd "$agent") exec --full-auto '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
       ;;
     gemini)
-      echo "cd '$workdir' && gemini-internal -p '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
+      echo "cd '$workdir' && $(agent_check_cmd "$agent") -p '${escaped_prompt}' 2>&1 | tee output.log; echo \$? > exit_code"
       ;;
     knot)
-      echo "cd '$workdir' && knot-cli -p '${escaped_prompt}' -w '$workdir' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
+      echo "cd '$workdir' && $(agent_check_cmd "$agent") -p '${escaped_prompt}' -w '$workdir' --output-format text 2>&1 | tee output.log; echo \$? > exit_code"
       ;;
   esac
 }
